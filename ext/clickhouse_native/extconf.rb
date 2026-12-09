@@ -122,6 +122,8 @@ unless find_executable(cxx.split.first)
 end
 
 FileUtils.mkdir_p(BUILD_DIR)
+# Tells `rake cpp_rebuild` which build directory this Makefile was configured against.
+File.write(File.expand_path("../../tmp/cpp-build-#{ARCH}.dir", EXT_DIR), BUILD_DIR)
 
 darwin_cross = ARCH.include?("darwin") && Dir.exist?("/opt/osxcross")
 
