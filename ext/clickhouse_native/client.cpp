@@ -734,6 +734,16 @@ static bool kwarg_bool(VALUE kwargs, const char* key, bool fallback) {
     return RTEST(v);
 }
 
+// Like kwarg_bool, but nil means "not set" (keeps the default). Used for the ssl:
+// options, where `verify: nil` (e.g. an unset ENV lookup) must not switch the
+// certificate check off. kwarg_bool keeps its nil == false behavior for the
+// pre-existing options (ping_before_query:, tcp_keepalive:).
+static bool kwarg_bool_or_default(VALUE kwargs, const char* key, bool fallback) {
+    VALUE v = rb_hash_lookup2(kwargs, ID2SYM(rb_intern(key)), Qundef);
+    if (v == Qundef || NIL_P(v)) return fallback;
+    return RTEST(v);
+}
+
 static unsigned int kwarg_uint(VALUE kwargs, const char* key, unsigned int fallback) {
     VALUE v = rb_hash_lookup2(kwargs, ID2SYM(rb_intern(key)), Qundef);
     if (v == Qundef || NIL_P(v)) return fallback;
@@ -957,9 +967,9 @@ static ClientOptions::SSLOptions build_ssl_options(VALUE ssl_in) {
     ssl_hash_lookup_strings(ssl, "ca_path", &dir);
     if (!dir.empty()) so.SetPathToCADirectory(dir.front());
 
-    so.SetSkipVerification(!kwarg_bool(ssl, "verify", true));
-    so.SetUseSNI(kwarg_bool(ssl, "sni", true));
-    so.SetUseDefaultCALocations(kwarg_bool(ssl, "use_default_ca", true));
+    so.SetSkipVerification(!kwarg_bool_or_default(ssl, "verify", true));
+    so.SetUseSNI(kwarg_bool_or_default(ssl, "sni", true));
+    so.SetUseDefaultCALocations(kwarg_bool_or_default(ssl, "use_default_ca", true));
 
     VALUE min_tls = rb_hash_lookup2(ssl, ID2SYM(rb_intern("min_tls")), Qnil);
     if (!NIL_P(min_tls)) so.SetMinProtocolVersion(tls_version_from(min_tls));
@@ -977,6 +987,7 @@ static VALUE ch_client_initialize(int argc, VALUE* argv, VALUE self) {
     // with `ssl:` is a contradiction, so reject it rather than silently going
     // plaintext. Port defaults to 9440 (the native TLS port) when secure.
     VALUE ssl_opt = rb_hash_lookup2(kwargs, ID2SYM(rb_intern("ssl")), Qnil);
+    if (ssl_opt == Qfalse) ssl_opt = Qnil;  // `ssl: false` means no ssl options, not "TLS on"
     VALUE secure_opt = rb_hash_lookup2(kwargs, ID2SYM(rb_intern("secure")), Qundef);
     bool secure = (secure_opt == Qundef || NIL_P(secure_opt)) ? !NIL_P(ssl_opt) : RTEST(secure_opt);
     if (!secure && !NIL_P(ssl_opt)) {

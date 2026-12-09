@@ -9,6 +9,13 @@ require "timeout"
 # CLICKHOUSE_TLS_CA is optional (the system CA store is always consulted).
 # Needs a gem built with CLICKHOUSE_NATIVE_WITH_OPENSSL=1.
 RSpec.describe "TLS (secure: / ssl:)" do
+  describe "ssl: false" do
+    it "is the same as not passing ssl: (no TLS, no error on any build)" do
+      pool = ClickhouseNative::Pool.new(host: "localhost", port: 9000, ssl: false)
+      expect(pool.secure).to be(false)
+    end
+  end
+
   describe "build without OpenSSL", unless: ClickhouseNative::OPENSSL do
     it "raises TLSUnavailableError for secure: true" do
       expect { ClickhouseNative::Client.new(host: "localhost", port: 9440, secure: true) }
@@ -49,6 +56,14 @@ RSpec.describe "TLS (secure: / ssl:)" do
       other = ENV.fetch("CLICKHOUSE_TLS_OTHER_CA", nil)
       skip "set CLICKHOUSE_TLS_OTHER_CA (a CA that did not sign the server cert)" unless other
       expect { ClickhouseNative::Client.new(host: tls_host, port: tls_port, secure: true, ssl: { ca_file: other }) }
+        .to raise_error(ClickhouseNative::TLSError, /verify/)
+    end
+
+    it "keeps verification on when verify: is nil" do
+      other = ENV.fetch("CLICKHOUSE_TLS_OTHER_CA", nil)
+      skip "set CLICKHOUSE_TLS_OTHER_CA (a CA that did not sign the server cert)" unless other
+      ssl = { ca_file: other, verify: nil, sni: nil, use_default_ca: nil }
+      expect { ClickhouseNative::Client.new(host: tls_host, port: tls_port, secure: true, ssl:) }
         .to raise_error(ClickhouseNative::TLSError, /verify/)
     end
 

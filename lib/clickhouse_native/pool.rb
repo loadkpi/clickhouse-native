@@ -12,6 +12,7 @@ module ClickhouseNative
                    ping_before_query: true, tcp_keepalive: true, retry_timeout: 1,
                    secure: nil, ssl: nil)
       @host = host
+      ssl = nil if ssl == false
       @secure = secure.nil? ? !ssl.nil? : secure
       @port = port
       @database = database
