@@ -47,7 +47,8 @@ desc "Apply vendor patches and rebuild clickhouse-cpp static lib"
 task :cpp_rebuild do
   vendor = "ext/clickhouse_native/vendor/clickhouse-cpp"
   arch = RbConfig::CONFIG["arch"] || "unknown"
-  build_dir = "tmp/cpp-build-#{arch}"
+  with_ssl = %w[1 true yes on].include?(ENV["CLICKHOUSE_NATIVE_WITH_OPENSSL"].to_s.strip.downcase)
+  build_dir = "tmp/cpp-build-#{arch}#{'-ssl' if with_ssl}"
   next unless File.exist?(File.join(vendor, "CMakeLists.txt"))
   next unless File.exist?(File.join(build_dir, "CMakeCache.txt"))
 
